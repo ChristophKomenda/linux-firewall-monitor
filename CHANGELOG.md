@@ -9,3 +9,10 @@
 - Document root, Docker socket, MQTT and baseline limitations.
 
 No production upgrade performed. MQTT v2 live validation and automated install/upgrade tests remain pending.
+
+## 0.2.0 integration candidate (unreleased)
+
+- Optional HACS security summary, one config entry per collector.
+- MQTT reuse, stale-state expiry, conservative findings and unknown states.
+- English/German config flow, HACS/Hassfest workflows and brand candidate.
+- Existing collector and discovery protocol unchanged.
