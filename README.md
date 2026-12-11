@@ -1,5 +1,41 @@
 # Linux Firewall Monitor
 
+[![CI](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ChristophKomenda/linux-firewall-monitor?include_prereleases)](https://github.com/ChristophKomenda/linux-firewall-monitor/releases) [![License](https://img.shields.io/github/license/ChristophKomenda/linux-firewall-monitor)](LICENSE) [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MQTT-18BCF2)](https://www.home-assistant.io/integrations/mqtt/)
+
+**Know when your Linux security posture changes — without changing firewall rules.**
+
+Monitor UFW, SSH settings, IPv4/IPv6 policies and Docker exposure indicators in Home Assistant. Each host publishes **19 MQTT Discovery sensors**. An optional HACS integration adds a derived security summary, not duplicate raw sensors.
+
+[Quick start](#requirements-and-installation) · [MQTT setup](#mqtt) · [HACS preview](#optional-hacs-integration-preview) · [Security boundaries](#security-boundaries)
+
+> **Public preview:** v0.1.1 collector is released; the v0.2.0 HACS component is a development candidate until CI and HA runtime validation succeed. Two Debian Raspberry Pi hosts and 38 MQTT entities were validated with v0.1.0 plus a runtime fix, not the new component.
+
+## At a glance
+
+| Question | Monitoring signal |
+| --- | --- |
+| Is my firewall active? | UFW status and startup configuration |
+| Did selected settings change? | Explicit baseline comparison |
+| Does Docker need review? | Published bindings and DOCKER-USER heuristic |
+| Are SSH defaults hardened? | Effective default sshd settings |
+| Is telemetry healthy? | Collection completion and state expiry |
+
+**No firewall management. No remote shell from Home Assistant.** The host collector needs privileged read access; see the security boundaries below.
+
+## Optional HACS integration (preview)
+
+The collector stays installed on each Linux host. HACS installs only the Home Assistant summary component; the existing MQTT integration and raw sensors remain supported. No new broker credentials are required inside HA.
+
+After a validated HACS-capable release, add this repository as a custom repository of type Integration, install it, restart Home Assistant, then add Linux Firewall Monitor from Devices & services. Configure a separate entry per host using its label and collector ID. Find the ID locally on that host:
+
+```sh
+python3 -c "import hashlib; from pathlib import Path; print(hashlib.sha256(Path('/etc/machine-id').read_bytes().strip()).hexdigest()[:20])"
+```
+
+The summary listens to `linux_firewall_monitor/<id>/state`, expires after 300 seconds, and reports `review_required`, `unknown` or `no_findings` for the selected checks. A clean summary does **not** certify security. Existing MQTT Discovery entities are unchanged. The summary creates a separate device per configured host. HACS default-catalog inclusion is not yet available.
+
+## Collector documentation
+
 Read-only Linux security observability for Home Assistant via MQTT Discovery.
 
 ## Status
