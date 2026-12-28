@@ -6,9 +6,9 @@
 
 Monitor UFW, SSH settings, IPv4/IPv6 policies and Docker exposure indicators in Home Assistant. Each host publishes **19 MQTT Discovery sensors**. An optional HACS integration adds a derived security summary, not duplicate raw sensors.
 
-[Quick start](#requirements-and-installation) · [MQTT setup](#mqtt) · [HACS preview](#optional-hacs-integration-preview) · [Security boundaries](#security-boundaries)
+[Install collector](#1-install-the-linux-collector) · [MQTT setup](#2-configure-mqtt) · [Install HACS integration](#3-install-the-home-assistant-integration) · [Security boundaries](#security-boundaries)
 
-> **Public preview:** v0.1.1 collector is released; the v0.2.0 HACS component is a development candidate until CI and HA runtime validation succeed. Two Debian Raspberry Pi hosts and 38 MQTT entities were validated with v0.1.0 plus a runtime fix, not the new component.
+> **Requirements:** Home Assistant 2026.12.0 or later with MQTT configured, plus a Linux collector on each host to monitor. The native integration was runtime-validated in isolation with Home Assistant 2026.12.2 as part of [v0.2.0](https://github.com/ChristophKomenda/linux-firewall-monitor/releases/tag/v0.2.0). HACS installs the integration only, not the Linux collector.
 
 ## At a glance
 
@@ -22,26 +22,6 @@ Monitor UFW, SSH settings, IPv4/IPv6 policies and Docker exposure indicators in 
 
 **No firewall management. No remote shell from Home Assistant.** The host collector needs privileged read access; see the security boundaries below.
 
-## Optional HACS integration (preview)
-
-The collector stays installed on each Linux host. HACS installs only the Home Assistant summary component; the existing MQTT integration and raw sensors remain supported. No new broker credentials are required inside HA.
-
-After a validated HACS-capable release, add this repository as a custom repository of type Integration, install it, restart Home Assistant, then add Linux Firewall Monitor from Devices & services. Configure a separate entry per host using its label and collector ID. Find the ID locally on that host:
-
-```sh
-python3 -c "import hashlib; from pathlib import Path; print(hashlib.sha256(Path('/etc/machine-id').read_bytes().strip()).hexdigest()[:20])"
-```
-
-The summary listens to `linux_firewall_monitor/<id>/state`, expires after 300 seconds, and reports `review_required`, `unknown` or `no_findings` for the selected checks. A clean summary does **not** certify security. Existing MQTT Discovery entities are unchanged. The summary creates a separate device per configured host. HACS default-catalog inclusion is not yet available.
-
-## Collector documentation
-
-Read-only Linux security observability for Home Assistant via MQTT Discovery.
-
-## Status
-
-Early preview v0.1.1. The preceding v0.1.0 collector and runtime workaround were exercised on two Debian Raspberry Pi hosts with 38 registered Home Assistant entities. This version has isolated collector tests; live MQTT v2 and installation regression validation remain pending.
-
 ## Features
 
 - UFW status and configured startup, IPv4/IPv6 iptables policies
@@ -52,24 +32,102 @@ Early preview v0.1.1. The preceding v0.1.0 collector and runtime workaround were
 
 ## Requirements and installation
 
-Debian-based Linux with Python 3, UFW, iptables, OpenSSH, Docker, iproute2 and systemd. For MQTT, install `python3-paho-mqtt` version 2 or later. Run `sudo bash install.sh` on a fresh installation. The installer refuses to overwrite an existing deployment. No timer is enabled automatically.
+Install the host collector first, then connect it to Home Assistant. The collector and integration are versioned independently.
+
+### 1. Install the Linux collector
+
+On each Debian-based Linux host, install Python 3, Git, UFW, iptables, OpenSSH, iproute2 and systemd. The Docker checks require an existing Docker installation and readable Docker socket; unavailable checks can produce an unknown assessment. The MQTT publisher requires Paho MQTT 2.x or later (use your distribution package if it provides 2.x).
+
+Clone the repository and check out the published release. Review the installer before running it: it writes files under `/opt`, `/etc` and `/var/lib` and creates a systemd service and timer. It does not enable the timer, modify firewall rules or replace a previous installation.
+
+```sh
+git clone https://github.com/ChristophKomenda/linux-firewall-monitor.git
+cd linux-firewall-monitor
+git checkout v0.2.1
+sudo bash install.sh
+```
+
+The installer copies the bundled collector to `/opt/linux-firewall-monitor/monitor.py`. Check the local snapshot:
 
 ```sh
 sudo python3 /opt/linux-firewall-monitor/monitor.py
+```
+
+If collection succeeds and you have reviewed the settings, optionally record a baseline:
+
+```sh
 sudo python3 /opt/linux-firewall-monitor/monitor.py --baseline
 ```
 
-Only establish a baseline after reviewing the state; it is not a security certification. The digest covers selected UFW, SSH, policy and Docker settings, not the complete nftables ruleset or all listeners.
+The baseline covers selected UFW, SSH, policy and Docker settings, not the complete nftables ruleset or all listeners. A missing baseline may result in an unknown summary.
 
-## MQTT
+### 2. Configure MQTT
 
-Create `/etc/linux-firewall-monitor/mqtt.json` as root with mode 0600. Example (replace placeholders locally; never commit credentials):
+Use the same broker as Home Assistant's MQTT integration. Install Paho MQTT 2.x if necessary and verify its callback API is available to the system Python:
+
+```sh
+/usr/bin/python3 -c 'from paho.mqtt.client import CallbackAPIVersion; print(CallbackAPIVersion.VERSION2)'
+```
+
+Create the credential file as root with mode 0600, without putting passwords into shell history:
+
+```sh
+sudo touch /etc/linux-firewall-monitor/mqtt.json
+sudo chmod 0600 /etc/linux-firewall-monitor/mqtt.json
+sudoedit /etc/linux-firewall-monitor/mqtt.json
+```
+
+The commands create the file if missing without truncating existing credentials. Keep credentials private when editing.
+
+Example (replace placeholders locally; never commit credentials):
 
 ```json
 {"host":"broker.example.invalid","port":8883,"username":"monitor","password":"REPLACE_LOCALLY","tls":true}
 ```
 
-Install Paho MQTT 2.x and test using `sudo python3 /opt/linux-firewall-monitor/monitor.py --mqtt`, then `sudo systemctl start linux-firewall-monitor.service`. Verify discovery and live states in Home Assistant before enabling `sudo systemctl enable --now linux-firewall-monitor.timer`. Plaintext MQTT requires explicit `allow_plaintext: true` and `tls: false`; TLS and broker topic ACLs are recommended. The publisher uses QoS 1; broker acknowledgment is not proof of Home Assistant processing. States expire after 300 seconds; normal polling is 120 seconds.
+Use a dedicated broker account with topic ACLs. Plaintext MQTT requires explicit `allow_plaintext: true` and `tls: false`; TLS is recommended.
+
+Test publication and the installed service:
+
+```sh
+sudo python3 /opt/linux-firewall-monitor/monitor.py --mqtt
+sudo systemctl start linux-firewall-monitor.service
+sudo journalctl -u linux-firewall-monitor.service -n 30 --no-pager
+```
+
+Verify discovery and live states in Home Assistant before enabling periodic collection:
+
+```sh
+sudo systemctl enable --now linux-firewall-monitor.timer
+```
+
+The publisher uses QoS 1; broker acknowledgment is not proof of Home Assistant processing. States expire after 300 seconds; normal polling is 120 seconds.
+
+### 3. Install the Home Assistant integration
+
+The optional integration adds a derived security summary; the existing MQTT Discovery sensors stay independent. No new broker credentials are required inside Home Assistant.
+
+1. Open HACS in Home Assistant and search for **Linux Firewall Monitor**. If it is not shown in your catalog, open the HACS custom repositories menu, add `https://github.com/ChristophKomenda/linux-firewall-monitor` as category **Integration**, and select it.
+2. Download the integration and restart Home Assistant.
+3. On the monitored Linux host, obtain its collector ID:
+
+   ```sh
+   python3 -c "import hashlib; from pathlib import Path; print(hashlib.sha256(Path('/etc/machine-id').read_bytes().strip()).hexdigest()[:20])"
+   ```
+
+4. In Home Assistant, go to **Settings → Devices & services → Add integration → Linux Firewall Monitor**.
+5. Enter a recognizable host label and the 20-character collector ID from step 3. Repeat for each monitored host, with a different collector ID.
+6. Verify that the Security summary sensor receives a fresh state. If unavailable, check the collector service, MQTT broker, ACLs and collector ID. The summary ignores retained messages and becomes unavailable after 300 seconds without fresh telemetry.
+
+The summary subscribes to `linux_firewall_monitor/<id>/state` and reports `review_required`, `unknown` or `no_findings` for selected checks. A clean summary does **not** certify security.
+
+### Updating existing installations
+
+HACS updates the Home Assistant integration, not the host collector. The collector is unchanged from v0.1.1 in this maintenance release; no host reinstallation is required. The installer intentionally refuses to overwrite an existing deployment. Automated collector upgrades and HACS installation/reload tests are not covered by the previous runtime validation.
+
+## Validation
+
+The [v0.2.0 release](https://github.com/ChristophKomenda/linux-firewall-monitor/releases/tag/v0.2.0) records 13 regression tests, successful HACS and Hassfest checks and 21 isolated runtime checks with Home Assistant 2026.12.2, including expiry and recovery with fresh MQTT data. This maintenance update changes documentation and integration version metadata only; previous runtime evidence is not a new end-to-end installation test. Actual HACS installation, collector upgrades and integration unload/reload remain outside that evidence.
 
 ## Security boundaries
 
@@ -77,4 +135,4 @@ The collector runs as root, can access the Docker socket (root-equivalent), and 
 
 ## Development
 
-`python3 -m unittest -v` and `bash -n install.sh`. The installer embeds the same collector source as `monitor.py`. Existing installations are not automatically upgraded in this preview.
+`python3 -m unittest -v` and `bash -n install.sh`. The installer embeds the same collector source as `monitor.py`. Existing collector installations are not automatically upgraded.
