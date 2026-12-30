@@ -11,6 +11,7 @@ Monitor UFW, SSH settings, IPv4/IPv6 policies and Docker exposure indicators in 
 [Install collector](#1-install-the-linux-collector) · [MQTT setup](#2-configure-mqtt) · [Integration setup](#3-install-the-home-assistant-integration)
 
 [![CI](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ChristophKomenda/linux-firewall-monitor?include_prereleases)](https://github.com/ChristophKomenda/linux-firewall-monitor/releases) [![License](https://img.shields.io/github/license/ChristophKomenda/linux-firewall-monitor)](LICENSE) [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MQTT-18BCF2)](https://www.home-assistant.io/integrations/mqtt/)
+[![HACS & Hassfest](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/hacs.yml)
 
 [Security boundaries](#security-boundaries)
 
