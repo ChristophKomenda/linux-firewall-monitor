@@ -1,12 +1,18 @@
 # Linux Firewall Monitor
 
-[![CI](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ChristophKomenda/linux-firewall-monitor?include_prereleases)](https://github.com/ChristophKomenda/linux-firewall-monitor/releases) [![License](https://img.shields.io/github/license/ChristophKomenda/linux-firewall-monitor)](LICENSE) [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MQTT-18BCF2)](https://www.home-assistant.io/integrations/mqtt/)
-
 **Know when your Linux security posture changes — without changing firewall rules.**
 
 Monitor UFW, SSH settings, IPv4/IPv6 policies and Docker exposure indicators in Home Assistant. Each host publishes **19 MQTT Discovery sensors**. An optional HACS integration adds a derived security summary, not duplicate raw sensors.
 
-[Install collector](#1-install-the-linux-collector) · [MQTT setup](#2-configure-mqtt) · [Install HACS integration](#3-install-the-home-assistant-integration) · [Security boundaries](#security-boundaries)
+[![Open in HACS / Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ChristophKomenda&repository=linux-firewall-monitor&category=integration)
+
+**Linux Firewall Monitor** is included in the [HACS default catalog](https://github.com/hacs/default/pull/16390). Install the Linux collector and configure Home Assistant MQTT before adding the optional native integration.
+
+[Install collector](#1-install-the-linux-collector) · [MQTT setup](#2-configure-mqtt) · [Integration setup](#3-install-the-home-assistant-integration)
+
+[![CI](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/ChristophKomenda/linux-firewall-monitor/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ChristophKomenda/linux-firewall-monitor?include_prereleases)](https://github.com/ChristophKomenda/linux-firewall-monitor/releases) [![License](https://img.shields.io/github/license/ChristophKomenda/linux-firewall-monitor)](LICENSE) [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MQTT-18BCF2)](https://www.home-assistant.io/integrations/mqtt/)
+
+[Security boundaries](#security-boundaries)
 
 > **Requirements:** Home Assistant 2026.12.0 or later with MQTT configured, plus a Linux collector on each host to monitor. The native integration was runtime-validated in isolation with Home Assistant 2026.12.2 as part of [v0.2.0](https://github.com/ChristophKomenda/linux-firewall-monitor/releases/tag/v0.2.0). HACS installs the integration only, not the Linux collector.
 
